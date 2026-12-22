@@ -7,7 +7,7 @@ import 'package:makc/Model/company_model.dart';
 import 'package:makc/Utils/api_helper.dart';
 import 'package:makc/Utils/loader.dart';
 import 'package:makc/Utils/shared_pref.dart';
-import 'bottom_page.dart';
+import 'package:makc/Utils/role_router.dart';
 import 'package:uuid/uuid.dart';
 
 Future<String> getOrCreateDeviceId() async {
@@ -468,11 +468,31 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
           print("Error saving image paths: $e");
         }
         
+        int? userType = RoleRouter.extractUserType(loginResponse);
+        if (userType == null && token.isNotEmpty) {
+          final profile = await ApiHelper.apiHelper.fetchProfile(token: token);
+          userType = RoleRouter.extractUserType(profile);
+        }
+        final Widget? targetScreen = RoleRouter.screenForUserType(userType);
+        if (targetScreen == null) {
+          await SharedPref.clearToken();
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Unauthorized user. Access restricted.'),
+              backgroundColor: Colors.red,
+            ),
+          );
+          return;
+        }
+
         await SharedPref.saveLogin(true);
         await SharedPref.saveLoginToken(token);
+        await SharedPref.saveUserType(userType);
 
         if (!mounted) return;
-        Get.offAll(() => const BottomPage(), transition: Transition.fadeIn);
+        debugPrint('ROLE ROUTER: userType=$userType -> ${targetScreen.runtimeType}');
+        Get.offAll(() => targetScreen, transition: Transition.fadeIn);
 
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

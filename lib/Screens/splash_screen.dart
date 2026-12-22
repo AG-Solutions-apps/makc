@@ -4,7 +4,8 @@ import 'package:get/get.dart';
 import 'package:video_player/video_player.dart';
 import 'package:makc/Screens/login_page.dart';
 import 'package:makc/Utils/shared_pref.dart';
-import 'bottom_page.dart';
+import 'package:makc/Utils/api_helper.dart';
+import 'package:makc/Utils/role_router.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -270,9 +271,29 @@ class _SplashScreenState extends State<SplashScreen> with WidgetsBindingObserver
     }
     
     bool login = await SharedPref.isLoggedIn() ?? false;
+    Widget nextScreen = const LoginPage();
+    if (login) {
+      int? userType = await SharedPref.getUserType();
+      if (userType == null) {
+        final token = await SharedPref.isLoggedToken() ?? '';
+        if (token.isNotEmpty) {
+          final profile = await ApiHelper.apiHelper.fetchProfile(token: token);
+          userType = RoleRouter.extractUserType(profile);
+          if (userType != null) {
+            await SharedPref.saveUserType(userType);
+          }
+        }
+      }
+      final resolved = RoleRouter.screenForUserType(userType);
+      if (resolved != null) {
+        nextScreen = resolved;
+      } else {
+        await SharedPref.clearToken();
+      }
+    }
     if (mounted) {
-      debugPrint('🚀 Navigating to: ${login ? "BottomPage" : "LoginPage"}');
-      Get.offAll(() => login ? const BottomPage() : const LoginPage());
+      debugPrint('🚀 Navigating to: ${nextScreen.runtimeType}');
+      Get.offAll(() => nextScreen);
     }
   }
 

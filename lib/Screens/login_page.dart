@@ -1,12 +1,12 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:makc/Controller/controller.dart';
+import 'package:makc/Screens/otp_verification_page.dart';
+import 'package:makc/Screens/signup_page.dart';
 import 'package:makc/Utils/api_helper.dart';
 import 'package:makc/Utils/loader.dart';
-import 'package:makc/Screens/signup_page.dart';
-import 'package:makc/Screens/otp_verification_page.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -17,19 +17,15 @@ class LoginPage extends StatefulWidget {
 
 class _LoginPageState extends State<LoginPage> {
   final TextEditingController txtMobile = TextEditingController();
-  final GlobalKey<FormState> key = GlobalKey<FormState>();
-  final Controller controller = Get.put(Controller());
-  
-  // Added FocusNode to track when the text field is selected
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final FocusNode _mobileFocusNode = FocusNode();
   bool _isLoading = false;
 
   @override
   void initState() {
     super.initState();
+    Get.put(Controller());
     txtMobile.clear();
-    
-    // Listen for focus changes to trigger the glow rebuild
     _mobileFocusNode.addListener(() {
       if (mounted) setState(() {});
     });
@@ -43,35 +39,45 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Future<void> _handleLogin() async {
-    if (!key.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) return;
 
-    setState(() {
-      _isLoading = true;
-    });
+    setState(() => _isLoading = true);
     Loader.showLoader(context, "Checking mobile status...");
 
     final mobileNum = txtMobile.text.trim();
 
     try {
-      final checkResponse = await ApiHelper.apiHelper.checkMobile(mobile: mobileNum);
-      
+      final checkResponse =
+          await ApiHelper.apiHelper.checkMobile(mobile: mobileNum);
+
       if (checkResponse == null) {
         if (!mounted) return;
         Loader.hideLoader(context);
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Failed to connect to the server."), backgroundColor: Colors.red),
+          const SnackBar(
+            content: Text("Failed to connect to the server."),
+            backgroundColor: Colors.red,
+          ),
         );
         return;
       }
 
-      if (checkResponse["code"] == 401 || (checkResponse["message"] != null && checkResponse["message"].toString().toLowerCase().contains("not registered"))) {
+      if (checkResponse["code"] == 401 ||
+          (checkResponse["message"] != null &&
+              checkResponse["message"]
+                  .toString()
+                  .toLowerCase()
+                  .contains("not registered"))) {
         if (!mounted) return;
         Loader.hideLoader(context);
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(checkResponse["message"] ?? "Mobile not registered. Please sign up."),
+            content: Text(
+              checkResponse["message"] ??
+                  "Mobile not registered. Please sign up.",
+            ),
             backgroundColor: Colors.orange,
             action: SnackBarAction(
               label: "SIGN UP",
@@ -90,13 +96,17 @@ class _LoginPageState extends State<LoginPage> {
         Loader.hideLoader(context);
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(checkResponse["message"] ?? "Something went wrong."), backgroundColor: Colors.red),
+          SnackBar(
+            content:
+                Text(checkResponse["message"] ?? "Something went wrong."),
+            backgroundColor: Colors.red,
+          ),
         );
         return;
       }
 
-      final password = checkResponse["data"] ?? "";
-      
+      final password = checkResponse["data"]?.toString() ?? "";
+
       if (!mounted) return;
       Loader.hideLoader(context);
       Loader.showLoader(context, "Sending OTP...");
@@ -109,21 +119,25 @@ class _LoginPageState extends State<LoginPage> {
       await FirebaseAuth.instance.verifyPhoneNumber(
         phoneNumber: formattedMobile,
         verificationCompleted: (PhoneAuthCredential credential) async {
-  print("AUTO VERIFICATION TRIGGERED - LOGIN");
-},
+          debugPrint("AUTO VERIFICATION TRIGGERED - LOGIN");
+        },
         verificationFailed: (FirebaseAuthException e) {
           if (!mounted) return;
           Loader.hideLoader(context);
           setState(() => _isLoading = false);
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(e.message ?? "Verification failed. Please try again."), backgroundColor: Colors.red),
+            SnackBar(
+              content:
+                  Text(e.message ?? "Verification failed. Please try again."),
+              backgroundColor: Colors.red,
+            ),
           );
         },
         codeSent: (String verificationId, int? resendToken) {
           if (!mounted) return;
           Loader.hideLoader(context);
           setState(() => _isLoading = false);
-          
+
           Get.to(
             () => OtpVerificationPage(
               verificationId: verificationId,
@@ -142,7 +156,10 @@ class _LoginPageState extends State<LoginPage> {
       Loader.hideLoader(context);
       setState(() => _isLoading = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Error: $e"), backgroundColor: Colors.red),
+        SnackBar(
+          content: Text("Error: $e"),
+          backgroundColor: Colors.red,
+        ),
       );
     }
   }
@@ -151,184 +168,389 @@ class _LoginPageState extends State<LoginPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFF02040A),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            child: Form(
-              key: key,
-              child: Container(
-                margin: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 20.0),
-                padding: const EdgeInsets.only(left: 24, right: 24, top: 40, bottom: 30),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF060B15),
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(
-                    color: const Color.fromARGB(255, 28, 62, 138).withOpacity(0.9), 
-                    width: 1.5,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF031B50).withOpacity(0.55), 
-                      blurRadius: 60,
-                      spreadRadius: 15,
-                    ),
-                    BoxShadow(
-                      color: const Color(0xFF0056FF).withOpacity(0.3), 
-                      blurRadius: 20,
-                      spreadRadius: 2,
-                    ),
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Center(
-                      child: Container(
-                        height: Get.width / 2.9,
-                        width: Get.width / 1.8,
-                        decoration: const BoxDecoration(color: Colors.transparent),
-                        child: Image.asset("assets/mac.png", fit: BoxFit.contain),
-                      ),
-                    ),
-                 
-                    const Text(
-                      "Sign in to your account",
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold, letterSpacing: 0.5),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      "Manage your smart home, anywhere.",
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Color(0xFF9CA3AF), fontSize: 14),
-                    ),
-                    const SizedBox(height: 65),
-                    const Text(
-                      "Mobile Number",
-                      style: TextStyle(color: Color(0xFFD1D5DB), fontSize: 13, fontWeight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 8),
-
-                    // TEXT FIELD GLOW WRAPPER
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(10),
-                        boxShadow: _mobileFocusNode.hasFocus 
-                          ? [
-                              BoxShadow(
-                                color: const Color(0xFF0056FF).withOpacity(0.4), // The text field glow
-                                blurRadius: 15,
-                                spreadRadius: 2,
-                              )
-                            ] 
-                          : [],
-                      ),
-                      child: TextFormField(
-                        controller: txtMobile,
-                        focusNode: _mobileFocusNode, // Attach focus node here
-                        keyboardType: TextInputType.number,
-                        style: const TextStyle(color: Colors.white, fontSize: 15),
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                          LengthLimitingTextInputFormatter(10),
-                        ],
-                        decoration: InputDecoration(
-                          filled: true,
-                          fillColor: const Color(0xFF0F1522),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-                          border: OutlineInputBorder(
-                            borderSide: const BorderSide(color: Color(0xFF1E253A)),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderSide: const BorderSide(color: Color(0xFF1E253A)),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderSide: const BorderSide(color: Color(0xFF0056FF), width: 1.5),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          errorBorder: OutlineInputBorder(
-                            borderSide: const BorderSide(color: Colors.redAccent),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          hintText: "Enter your mobile no",
-                          hintStyle: const TextStyle(color: Color(0xFF4B5563), fontSize: 14),
-                          prefixIcon: const Icon(Icons.phone_android, color: Color(0xFF9CA3AF), size: 20),
-                        ),
-                        validator: (value) {
-                          if (value == null || value.isEmpty) return "Please enter the mobile no";
-                          if (value.length < 10) return "Please enter a valid 10-digit mobile no";
-                          return null;
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: GestureDetector(
-                        onTap: () {},
-                        child: const Text(
-                          "Forgot Password?",
-                          style: TextStyle(color: Color(0xFF0066FF), fontSize: 13, fontWeight: FontWeight.w500),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 30),
-                    Container(
-                      height: 54,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(10),
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF0061FF), Color(0xFF0044CC)],
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                        ),
-                      ),
-                      child: ElevatedButton(
-                        onPressed: _isLoading ? null : _handleLogin,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.transparent,
-                          shadowColor: Colors.transparent,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Text("Sign In", style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-                            if (!_isLoading) ...[
-                              const SizedBox(width: 8),
-                              const Icon(Icons.arrow_forward, color: Colors.white, size: 20),
-                            ],
-                            if (_isLoading) ...[
-                              const SizedBox(width: 12),
-                              const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                            ]
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 35),
-                    
-                    const SizedBox(height: 40),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Text("Don't have an account? ", style: TextStyle(color: Color(0xFF9CA3AF), fontSize: 14)),
-                        GestureDetector(
-                          onTap: _isLoading ? null : () => Get.to(() => const SignupPage(), transition: Transition.fadeIn),
-                          child: const Text("Sign up", style: TextStyle(color: Color(0xFF0066FF), fontWeight: FontWeight.w600, fontSize: 14)),
-                        ),
-                      ],
-                    ),
+      body: Stack(
+        children: [
+          Positioned(
+            top: -110,
+            right: -80,
+            child: Container(
+              width: 280,
+              height: 280,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    const Color(0xFF0056FF).withValues(alpha: 0.28),
+                    const Color(0xFF0056FF).withValues(alpha: 0.0),
                   ],
                 ),
               ),
             ),
           ),
-        ),
+          Positioned(
+            bottom: -120,
+            left: -90,
+            child: Container(
+              width: 260,
+              height: 260,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    const Color(0xFF06B6D4).withValues(alpha: 0.18),
+                    const Color(0xFF06B6D4).withValues(alpha: 0.0),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 430),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Center(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF0B1426),
+                              borderRadius: BorderRadius.circular(30),
+                              border: Border.all(
+                                color: const Color(0xFF1E3A8A)
+                                    .withValues(alpha: 0.7),
+                              ),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.bolt_rounded,
+                                  color: Color(0xFF38BDF8),
+                                  size: 15,
+                                ),
+                                SizedBox(width: 6),
+                                Text(
+                                  'MAKC AUTOMATION PORTAL',
+                                  style: TextStyle(
+                                    color: Color(0xFF93C5FD),
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 1.1,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        Center(
+                          child: SizedBox(
+                            height: 112,
+                            child: Image.asset(
+                              "assets/mac.png",
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, _, _) => const Icon(
+                                Icons.layers_rounded,
+                                size: 64,
+                                color: Color(0xFF3B82F6),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        Container(
+                          padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF070D1A),
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(
+                              color: const Color(0xFF1D4ED8)
+                                  .withValues(alpha: 0.45),
+                              width: 1.2,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFF0056FF)
+                                    .withValues(alpha: 0.16),
+                                blurRadius: 36,
+                                offset: const Offset(0, 12),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const Text(
+                                "Welcome back",
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.4,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              const Text(
+                                "Sign in with your registered mobile number to continue.",
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: Color(0xFF94A3B8),
+                                  fontSize: 13,
+                                  height: 1.4,
+                                ),
+                              ),
+                              const SizedBox(height: 28),
+                              const Text(
+                                "Mobile Number",
+                                style: TextStyle(
+                                  color: Color(0xFFE2E8F0),
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              AnimatedContainer(
+                                duration: const Duration(milliseconds: 200),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(14),
+                                  boxShadow: _mobileFocusNode.hasFocus
+                                      ? [
+                                          BoxShadow(
+                                            color: const Color(0xFF0056FF)
+                                                .withValues(alpha: 0.35),
+                                            blurRadius: 16,
+                                            spreadRadius: 1,
+                                          ),
+                                        ]
+                                      : [],
+                                ),
+                                child: TextFormField(
+                                  controller: txtMobile,
+                                  focusNode: _mobileFocusNode,
+                                  keyboardType: TextInputType.number,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 15.5,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: 0.8,
+                                  ),
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.digitsOnly,
+                                    LengthLimitingTextInputFormatter(10),
+                                  ],
+                                  decoration: InputDecoration(
+                                    filled: true,
+                                    fillColor: const Color(0xFF0F172A),
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 17,
+                                    ),
+                                    border: OutlineInputBorder(
+                                      borderSide: const BorderSide(
+                                        color: Color(0xFF1E293B),
+                                      ),
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                    enabledBorder: OutlineInputBorder(
+                                      borderSide: const BorderSide(
+                                        color: Color(0xFF1E293B),
+                                      ),
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderSide: const BorderSide(
+                                        color: Color(0xFF3B82F6),
+                                        width: 1.6,
+                                      ),
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                    errorBorder: OutlineInputBorder(
+                                      borderSide: const BorderSide(
+                                        color: Colors.redAccent,
+                                      ),
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                    focusedErrorBorder: OutlineInputBorder(
+                                      borderSide: const BorderSide(
+                                        color: Colors.redAccent,
+                                        width: 1.6,
+                                      ),
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                    hintText: "Enter 10-digit mobile number",
+                                    hintStyle: const TextStyle(
+                                      color: Color(0xFF475569),
+                                      fontSize: 13.5,
+                                      letterSpacing: 0,
+                                      fontWeight: FontWeight.w400,
+                                    ),
+                                    prefixIcon: Container(
+                                      margin: const EdgeInsets.only(
+                                        left: 12,
+                                        right: 10,
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF1E293B),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: const Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Icons.phone_android_rounded,
+                                            color: Color(0xFF38BDF8),
+                                            size: 16,
+                                          ),
+                                          SizedBox(width: 4),
+                                          Text(
+                                            '+91',
+                                            style: TextStyle(
+                                              color: Color(0xFFE2E8F0),
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    prefixIconConstraints: const BoxConstraints(
+                                      minWidth: 0,
+                                      minHeight: 0,
+                                    ),
+                                  ),
+                                  validator: (value) {
+                                    if (value == null || value.isEmpty) {
+                                      return "Please enter the mobile no";
+                                    }
+                                    if (value.length < 10) {
+                                      return "Please enter a valid 10-digit mobile no";
+                                    }
+                                    return null;
+                                  },
+                                ),
+                              ),
+                              const SizedBox(height: 24),
+                              Container(
+                                height: 54,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(14),
+                                  gradient: const LinearGradient(
+                                    colors: [
+                                      Color(0xFF0061FF),
+                                      Color(0xFF2563EB),
+                                      Color(0xFF0891B2),
+                                    ],
+                                    begin: Alignment.centerLeft,
+                                    end: Alignment.centerRight,
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(0xFF0061FF)
+                                          .withValues(alpha: 0.35),
+                                      blurRadius: 14,
+                                      offset: const Offset(0, 6),
+                                    ),
+                                  ],
+                                ),
+                                child: ElevatedButton(
+                                  onPressed: _isLoading ? null : _handleLogin,
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.transparent,
+                                    shadowColor: Colors.transparent,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      const Text(
+                                        "Sign In with OTP",
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 15.5,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      if (!_isLoading) ...[
+                                        const SizedBox(width: 8),
+                                        const Icon(
+                                          Icons.arrow_forward_rounded,
+                                          color: Colors.white,
+                                          size: 19,
+                                        ),
+                                      ],
+                                      if (_isLoading) ...[
+                                        const SizedBox(width: 12),
+                                        const SizedBox(
+                                          height: 19,
+                                          width: 19,
+                                          child: CircularProgressIndicator(
+                                            color: Colors.white,
+                                            strokeWidth: 2,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 22),
+                              Wrap(
+                                alignment: WrapAlignment.center,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  const Text(
+                                    "Don't have an account? ",
+                                    style: TextStyle(
+                                      color: Color(0xFF94A3B8),
+                                      fontSize: 13.5,
+                                    ),
+                                  ),
+                                  GestureDetector(
+                                    onTap: _isLoading
+                                        ? null
+                                        : () => Get.to(
+                                              () => const SignupPage(),
+                                              transition: Transition.fadeIn,
+                                            ),
+                                    child: const Text(
+                                      "Sign up",
+                                      style: TextStyle(
+                                        color: Color(0xFF38BDF8),
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 13.5,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

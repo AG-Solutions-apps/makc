@@ -1,4 +1,6 @@
 import 'package:dio/dio.dart';
+import 'package:makc/Model/dc_model.dart';
+import 'package:makc/Model/project_model.dart';
 import 'package:makc/Utils/api_const.dart';
 
 class ApiHelper {
@@ -35,6 +37,7 @@ class ApiHelper {
             "data": response.data["data"] ?? "",
             "company": response.data["company_detils"] ?? response.data["company"] ?? "",
             "image_url": response.data["image_url"] ?? "",
+            "raw": response.data,
           };
         } else {
           return {
@@ -698,5 +701,356 @@ class ApiHelper {
         "message": error.toString(),
       };
     }
+  }
+
+  Future<Map<String, dynamic>> fetchOnGoingProjects({required String token}) =>
+      _fetchProjects(url: ApiConst.fetchOnGoingProject, token: token);
+
+  Future<Map<String, dynamic>> fetchCompletedProjects({required String token}) =>
+      _fetchProjects(url: ApiConst.fetchCompleteProject, token: token);
+
+  Future<Map<String, dynamic>> _fetchProjects({
+    required String url,
+    required String token,
+  }) async {
+    try {
+      final headers = {
+        "Accept": "application/json",
+        if (token.isNotEmpty) "Authorization": "Bearer $token",
+      };
+
+      final Response response = await dio.get(
+        url,
+        options: Options(headers: headers),
+      );
+
+      if (response.statusCode == 200 && response.data is Map) {
+        final rawList = response.data["data"];
+        final projects = rawList is List
+            ? rawList
+                .whereType<Map>()
+                .map((e) => ProjectModel.fromJson(Map<String, dynamic>.from(e)))
+                .toList()
+            : <ProjectModel>[];
+        return {
+          "code": 200,
+          "data": projects,
+          "message": response.data["message"]?.toString() ?? "Success",
+        };
+      }
+
+      return {
+        "code": response.statusCode ?? 500,
+        "data": <ProjectModel>[],
+        "message": "Server returned ${response.statusCode}",
+      };
+    } on DioException catch (dioError) {
+      return {
+        "code": dioError.response?.statusCode ?? 500,
+        "data": <ProjectModel>[],
+        "message": _extractDioErrorMessage(dioError, "Failed to load projects"),
+      };
+    } catch (error) {
+      return {
+        "code": 500,
+        "data": <ProjectModel>[],
+        "message": error.toString(),
+      };
+    }
+  }
+
+  Future<Map<String, dynamic>> fetchRevProjectDetail({
+    required int projectId,
+    required String token,
+  }) async {
+    try {
+      final headers = {
+        "Accept": "application/json",
+        if (token.isNotEmpty) "Authorization": "Bearer $token",
+      };
+
+      final Response response = await dio.get(
+        ApiConst.revProject(projectId),
+        options: Options(headers: headers),
+      );
+
+      if (response.statusCode == 200 && response.data is Map) {
+        final map = Map<String, dynamic>.from(response.data as Map);
+        return {
+          "code": 200,
+          "data": ProjectDetailModel.fromResponse(map),
+          "message": map["message"]?.toString() ?? "Success",
+        };
+      }
+
+      return {
+        "code": response.statusCode ?? 500,
+        "data": null,
+        "message": "Server returned ${response.statusCode}",
+      };
+    } on DioException catch (dioError) {
+      return {
+        "code": dioError.response?.statusCode ?? 500,
+        "data": null,
+        "message":
+            _extractDioErrorMessage(dioError, "Failed to load project details"),
+      };
+    } catch (error) {
+      return {
+        "code": 500,
+        "data": null,
+        "message": error.toString(),
+      };
+    }
+  }
+
+  Future<Map<String, dynamic>> updateOnGoingProjectCredentials({
+    required int projectId,
+    required String quotationCredentials,
+    required String token,
+  }) async {
+    try {
+      final headers = {
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+        if (token.isNotEmpty) "Authorization": "Bearer $token",
+      };
+
+      final Response response = await dio.put(
+        ApiConst.updateOnGoingProjectCredentials(projectId),
+        data: {
+          "quotation_credentials": quotationCredentials.trim(),
+        },
+        options: Options(headers: headers),
+      );
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final msg = (response.data is Map && response.data["message"] != null)
+            ? response.data["message"].toString()
+            : "Credentials updated successfully";
+        return {
+          "code": 200,
+          "message": msg,
+        };
+      }
+
+      return {
+        "code": response.statusCode ?? 500,
+        "message": "Server returned ${response.statusCode}",
+      };
+    } on DioException catch (dioError) {
+      return {
+        "code": dioError.response?.statusCode ?? 500,
+        "message":
+            _extractDioErrorMessage(dioError, "Failed to update credentials"),
+      };
+    } catch (error) {
+      return {
+        "code": 500,
+        "message": error.toString(),
+      };
+    }
+  }
+
+  Future<Map<String, dynamic>> updateOnGoingProjectInstalled({
+    required int projectId,
+    required List<Map<String, int>> installedData,
+    required String token,
+  }) async {
+    try {
+      final headers = {
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+        if (token.isNotEmpty) "Authorization": "Bearer $token",
+      };
+
+      final Response response = await dio.put(
+        ApiConst.updateOnGoingProjectInstalled(projectId),
+        data: {
+          "installedData": installedData,
+        },
+        options: Options(headers: headers),
+      );
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final msg = (response.data is Map && response.data["message"] != null)
+            ? response.data["message"].toString()
+            : "Installed status updated successfully";
+        return {
+          "code": 200,
+          "message": msg,
+        };
+      }
+
+      return {
+        "code": response.statusCode ?? 500,
+        "message": "Server returned ${response.statusCode}",
+      };
+    } on DioException catch (dioError) {
+      return {
+        "code": dioError.response?.statusCode ?? 500,
+        "message": _extractDioErrorMessage(
+          dioError,
+          "Failed to update installed items",
+        ),
+      };
+    } catch (error) {
+      return {
+        "code": 500,
+        "message": error.toString(),
+      };
+    }
+  }
+
+  Future<Map<String, dynamic>> fetchDcList({
+    required String status,
+    required String token,
+  }) async {
+    try {
+      final headers = {
+        "Accept": "application/json",
+        if (token.isNotEmpty) "Authorization": "Bearer $token",
+      };
+
+      final Response response = await dio.get(
+        ApiConst.fetchDC(status),
+        options: Options(headers: headers),
+      );
+
+      if (response.statusCode == 200 && response.data is Map) {
+        final rawList = response.data["data"];
+        final dcs = <DcModel>[];
+        if (rawList is List) {
+          for (final item in rawList) {
+            if (item is Map) {
+              dcs.add(DcModel.fromJson(Map<String, dynamic>.from(item)));
+            }
+          }
+        }
+        return {
+          "code": 200,
+          "data": dcs,
+          "message": response.data["message"]?.toString() ?? "Success",
+        };
+      }
+
+      return {
+        "code": response.statusCode ?? 500,
+        "data": <DcModel>[],
+        "message": "Server returned ${response.statusCode}",
+      };
+    } on DioException catch (dioError) {
+      return {
+        "code": dioError.response?.statusCode ?? 500,
+        "data": <DcModel>[],
+        "message": _extractDioErrorMessage(dioError, "Failed to load DCs"),
+      };
+    } catch (error) {
+      return {
+        "code": 500,
+        "data": <DcModel>[],
+        "message": error.toString(),
+      };
+    }
+  }
+
+  Future<Map<String, dynamic>> fetchDcDetail({
+    required int dcId,
+    required String token,
+  }) async {
+    try {
+      final headers = {
+        "Accept": "application/json",
+        if (token.isNotEmpty) "Authorization": "Bearer $token",
+      };
+
+      final Response response = await dio.get(
+        ApiConst.dcDetail(dcId),
+        options: Options(headers: headers),
+      );
+
+      if (response.statusCode == 200 && response.data is Map) {
+        final map = Map<String, dynamic>.from(response.data as Map);
+        return {
+          "code": 200,
+          "data": DcDetailModel.fromResponse(map),
+          "message": map["message"]?.toString() ?? "Success",
+        };
+      }
+
+      return {
+        "code": response.statusCode ?? 500,
+        "data": null,
+        "message": "Server returned ${response.statusCode}",
+      };
+    } on DioException catch (dioError) {
+      return {
+        "code": dioError.response?.statusCode ?? 500,
+        "data": null,
+        "message": _extractDioErrorMessage(dioError, "Failed to load DC details"),
+      };
+    } catch (error) {
+      return {
+        "code": 500,
+        "data": null,
+        "message": error.toString(),
+      };
+    }
+  }
+
+  Future<Map<String, dynamic>> updateDcStatus({
+    required int dcId,
+    required String dcStatus,
+    required String token,
+  }) async {
+    try {
+      final headers = {
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+        if (token.isNotEmpty) "Authorization": "Bearer $token",
+      };
+
+      final Response response = await dio.patch(
+        ApiConst.updateDcStatus(dcId),
+        data: {
+          "dc_status": dcStatus,
+        },
+        options: Options(headers: headers),
+      );
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final msg = (response.data is Map && response.data["message"] != null)
+            ? response.data["message"].toString()
+            : "DC status updated successfully";
+        return {
+          "code": 200,
+          "message": msg,
+        };
+      }
+
+      return {
+        "code": response.statusCode ?? 500,
+        "message": "Server returned ${response.statusCode}",
+      };
+    } on DioException catch (dioError) {
+      return {
+        "code": dioError.response?.statusCode ?? 500,
+        "message":
+            _extractDioErrorMessage(dioError, "Failed to update DC status"),
+      };
+    } catch (error) {
+      return {
+        "code": 500,
+        "message": error.toString(),
+      };
+    }
+  }
+
+  String _extractDioErrorMessage(DioException dioError, String fallback) {
+    if (dioError.response?.data is Map &&
+        dioError.response!.data["message"] != null) {
+      return dioError.response!.data["message"].toString();
+    }
+    return dioError.message ?? fallback;
   }
 }
