@@ -1,11 +1,13 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:makc/Model/company_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
 
 class SharedPref {
   SharedPref._();
   static SharedPref sharedPref = SharedPref._();
+
+  static const String _userTypeKey = "user_type";
 
   // Login Methods
   static Future<void> saveLogin(bool login) async {
@@ -16,6 +18,21 @@ class SharedPref {
   static Future<bool?> isLoggedIn() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool("isLogin") ?? false;
+  }
+
+  // User Type Methods
+  static Future<void> saveUserType(int? userType) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (userType == null) {
+      await prefs.remove(_userTypeKey);
+    } else {
+      await prefs.setInt(_userTypeKey, userType);
+    }
+  }
+
+  static Future<int?> getUserType() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getInt(_userTypeKey);
   }
 
   // Token Methods
@@ -34,10 +51,11 @@ class SharedPref {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove("loginToken");
+      await prefs.remove(_userTypeKey);
       await prefs.setBool("isLogin", false);
-      print('Token cleared from SharedPreferences');
+      debugPrint('Token cleared from SharedPreferences');
     } catch (e) {
-      print('Error clearing token: $e');
+      debugPrint('Error clearing token: $e');
     }
   }
 
@@ -46,9 +64,9 @@ class SharedPref {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.clear();
-      print('All SharedPreferences data cleared');
+      debugPrint('All SharedPreferences data cleared');
     } catch (e) {
-      print('Error clearing SharedPreferences: $e');
+      debugPrint('Error clearing SharedPreferences: $e');
     }
   }
 
